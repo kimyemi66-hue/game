@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>강건너기 3종 게임</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+  :root{
+    --bg:#f8fafc;
+    --surface:#ffffff;
+    --border:#e2e8f0;
+    --text:#1e293b;
+    --muted:#64748b;
+    --accent:#3b82f6;
+    --radius:14px;
+    --radius-sm:8px;
+  }
+  @media(prefers-color-scheme:dark){
+    :root{
+      --bg:#0f172a;
+      --surface:#1e293b;
+      --border:#334155;
+      --text:#f1f5f9;
+      --muted:#94a3b8;
+    }
+  }
+  html,body{height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;overflow-x:hidden}
+  #app{max-width:440px;margin:0 auto;padding:16px;min-height:100vh;display:flex;flex-direction:column;gap:12px}
+
+  /* ── MENU ── */
+  .menu-header{text-align:center;padding:12px 0 4px}
+  .menu-header h1{font-size:22px;font-weight:700;letter-spacing:-0.5px}
+  .menu-header p{font-size:13px;color:var(--muted);margin-top:4px}
+  .game-btn{display:flex;align-items:center;gap:16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;cursor:pointer;text-align:left;transition:transform .12s,box-shadow .12s;box-shadow:0 1px 3px rgba(0,0,0,.06);width:100%}
+  .game-btn:active{transform:scale(0.97)}
+  .game-btn .icon{font-size:32px;width:44px;text-align:center;flex-shrink:0}
+  .game-btn .info .name{font-size:15px;font-weight:600;color:var(--text)}
+  .game-btn .info .desc{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.4}
+
+  /* ── GAME SCREEN ── */
+  .game-screen{display:none;flex-direction:column;gap:10px;flex:1}
+  .game-screen.active{display:flex}
+  .hud{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .hud-stat{font-size:13px;color:var(--muted);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:5px 12px}
+  .hud-stat span{font-weight:700;color:var(--text)}
+  .back-btn{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px 14px;font-size:13px;color:var(--muted);cursor:pointer;font-weight:500}
+  canvas{border-radius:var(--radius);border:1px solid var(--border);display:block;width:100%;touch-action:none;background:#38bdf8}
+  .ctrl-row{display:flex;gap:10px;justify-content:center;align-items:center}
+  .ctrl-btn{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);width:60px;height:60px;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .1s,background .1s;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .ctrl-btn:active{transform:scale(0.9);background:var(--border)}
+  .msg{text-align:center;font-size:14px;color:var(--muted);min-height:22px;font-weight:500}
+  .restart-btn{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 24px;font-size:14px;cursor:pointer;color:var(--text);font-weight:500;transition:background .12s}
+  .restart-btn:active{background:var(--border)}
+  .spacer{width:60px;height:60px}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ── MAIN MENU ── -->
+  <div id="menu">
+    <div class="menu-header">
+      <h1>🌊 강건너기 3종 게임</h1>
+      <p>원하는 게임을 골라 터치하세요</p>
+    </div>
+    <button class="game-btn" onclick="startGame('frogger')">
+      <div class="icon">🐸</div>
+      <div class="info">
+        <div class="name">프로거 — 개구리 점프</div>
+        <div class="desc">화살표로 개구리를 조종해 강을 건너세요.<br>통나무를 타고 차를 피하세요!</div>
+      </div>
+    </button>
+    <button class="game-btn" onclick="startGame('stone')">
+      <div class="icon">🪨</div>
+      <div class="info">
+        <div class="name">디딤돌 건너기</div>
+        <div class="desc">안전한 돌을 탭해 8단계를 통과하세요.<br>틀리면 풍덩!</div>
+      </div>
+    </button>
+    <button class="game-btn" onclick="startGame('raft')">
+      <div class="icon">🛖</div>
+      <div class="info">
+        <div class="name">뗏목 타기</div>
+        <div class="desc">좌우 버튼으로 장애물을 피하며 멀리 가세요.<br>최고 기록을 갱신하세요!</div>
+      </div>
+    </button>
+  </div>
+
+  <!-- ── GAME 1: FROGGER ── -->
+  <div id="g-frogger" class="game-screen">
+    <div class="hud">
+      <button class="back-btn" onclick="goMenu()">← 메뉴</button>
+      <div class="hud-stat">점수 <span id="fg-score">0</span></div>
+      <div class="hud-stat">목숨 <span id="fg-lives">3</span></div>
+    </div>
+    <canvas id="fg-canvas" height="360"></canvas>
+    <div class="msg" id="fg-msg">화살표 버튼으로 이동하세요!</div>
+    <div class="ctrl-row">
+      <div class="spacer"></div>
+      <button class="ctrl-btn" ontouchstart="fgMove(0,-1);event.preventDefault()" onclick="fgMove(0,-1)">▲</button>
+      <div class="spacer"></div>
+    </div>
+    <div class="ctrl-row">
+      <button class="ctrl-btn" ontouchstart="fgMove(-1,0);event.preventDefault()" onclick="fgMove(-1,0)">◀</button>
+      <button class="ctrl-btn" ontouchstart="fgMove(0,1);event.preventDefault()" onclick="fgMove(0,1)">▼</button>
+      <button class="ctrl-btn" ontouchstart="fgMove(1,0);event.preventDefault()" onclick="fgMove(1,0)">▶</button>
+    </div>
+    <div class="ctrl-row">
+      <button class="restart-btn" onclick="initFrogger()">↺ 다시 시작</button>
+    </div>
+  </div>
+
+  <!-- ── GAME 2: STEPPING STONES ── -->
+  <div id="g-stone" class="game-screen">
+    <div class="hud">
+      <button class="back-btn" onclick="goMenu()">← 메뉴</button>
+      <div class="hud-stat">단계 <span id="st-step">0</span>/8</div>
+      <div class="hud-stat">목숨 <span id="st-lives">3</span></div>
+    </div>
+    <canvas id="st-canvas" height="400"></canvas>
+    <div class="msg" id="st-msg">안전한 돌을 탭하세요!</div>
+    <div class="ctrl-row">
+      <button class="restart-btn" onclick="initStone()">↺ 다시 시작</button>
+    </div>
+  </div>
+
+  <!-- ── GAME 3: RAFT ── -->
+  <div id="g-raft" class="game-screen">
+    <div class="hud">
+      <button class="back-btn" onclick="goMenu()">← 메뉴</button>
+      <div class="hud-stat">거리 <span id="rf-dist">0</span>m</div>
+      <div class="hud-stat">최고 <span id="rf-best">0</span>m</div>
+    </div>
+    <canvas id="rf-canvas" height="420"></canvas>
+    <div class="msg" id="rf-msg">좌우 버튼으로 뗏목을 조종하세요!</div>
+    <div class="ctrl-row">
+      <button class="ctrl-btn"
+        ontouchstart="rfPress('L',true);event.preventDefault()"
+        ontouchend="rfPress('L',false)"
+        onmousedown="rfPress('L',true)"
+        onmouseup="rfPress('L',false)">◀</button>
+      <button class="restart-btn" onclick="initRaft()">↺ 다시 시작</button>
+      <button class="ctrl-btn"
+        ontouchstart="rfPress('R',true);event.preventDefault()"
+        ontouchend="rfPress('R',false)"
+        onmousedown="rfPress('R',true)"
+        onmouseup="rfPress('R',false)">▶</button>
+    </div>
+  </div>
+
+</div><!-- #app -->
+
+<script>
+const $ = id => document.getElementById(id);
+
+function goMenu(){
+  cancelAnimationFrame(window._raf);
+  document.querySelectorAll('.game-screen').forEach(s => s.classList.remove('active'));
+  $('menu').style.display = '';
+}
+
+function startGame(id){
+  $('menu').style.display = 'none';
+  $('g-'+id).classList.add('active');
+  if(id === 'frogger') initFrogger();
+  if(id === 'stone')   initStone();
+  if(id === 'raft')    initRaft();
+}
+
+/* ═══════════════════════════════════════
+   GAME 1 — FROGGER
+═══════════════════════════════════════ */
+let fg = {};
+
+function initFrogger(){
+  cancelAnimationFrame(window._raf);
+  const c = $('fg-canvas');
+  c.width = c.offsetWidth;
+  const CW = c.width, CH = 360, COLS = 7, ROWS = 9;
+  const cell = Math.floor(CW / COLS);
+  fg = {
+    c, ctx: c.getContext('2d'),
+    CW, CH, COLS, ROWS, cell,
+    frog: {x:3, y:ROWS-1},
+    score: 0, lives: 3,
+    logs: [
+      {row:2, x:0,  dx: 1.2, len:2},
+      {row:2, x:3,  dx: 1.2, len:2},
+      {row:3, x:1,  dx:-1.5, len:3},
+      {row:3, x:5,  dx:-1.5, len:2},
+      {row:4, x:0,  dx: 0.9, len:2},
+      {row:4, x:4,  dx: 0.9, len:3},
+    ],
+    cars: [
+      {row:5, x:0,  dx: 2.0, w:1},
+      {row:5, x:4,  dx: 2.0, w:1},
+      {row:6, x:2,  dx:-2.5, w:1},
+      {row:6, x:5,  dx:-2.5, w:1},
+      {row:7, x:1,  dx: 1.8, w:2},
+      {row:7, x:4,  dx: 1.8, w:1},
+    ],
+    alive: true, won: false
+  };
+  updateFgHud();
+  $('fg-msg').textContent = '화살표 버튼으로 이동하세요!';
+  fgLoop();
+}
+
+function updateFgHud(){
+  $('fg-score').textContent = fg.score;
+  $('fg-lives').textContent = fg.lives;
+}
+
+function fgMove(dx, dy){
+  if(!fg.alive) return;
+  fg.frog.x = Math.max(0, Math.min(fg.COLS-1, fg.frog.x + dx));
+  fg.frog.y = Math.max(0, Math.min(fg.ROWS-1, fg.frog.y + dy));
+}
+
+function fgLoop(){
+  const {c, ctx, CW, CH, cell, COLS, ROWS, logs, cars, frog} = fg;
+  logs.forEach(l => { l.x = (l.x + l.dx * 0.016 + COLS) % COLS; });
+  cars.forEach(r => { r.x = (r.x + r.dx * 0.016 + COLS) % COLS; });
+
+  ctx.clearRect(0, 0, CW, CH);
+  const ROWH = Math.floor(CH / ROWS);
+
+  // Row colors
+  const colors = ['#4ade80','#4ade80','#1d4ed8','#1d4ed8','#1d4ed8','#374151','#374151','#374151','#4ade80'];
+  for(let r = 0; r < ROWS; r++){
+    ctx.fillStyle = colors[r];
+    ctx.fillRect(0, r*ROWH, CW, ROWH);
+  }
+
+  // Lane lines on road
+  ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+  ctx.setLineDash([12,10]);
+  ctx.lineWidth = 1.5;
+  for(let r = 5; r <= 7; r++){
+    ctx.beginPath();
+    ctx.moveTo(0, r*ROWH + ROWH/2);
+    ctx.lineTo(CW, r*ROWH + ROWH/2);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // Logs
+  logs.forEach(l => {
+    ctx.fillStyle = '#92400e';
+    const draw = (ox) => {
+      ctx.beginPath();
+      ctx.roundRect(ox*cell+2, l.row*ROWH+5, l.len*cell-4, ROWH-10, 6);
+      ctx.fill();
+      // grain
+      ctx.fillStyle = 'rgba(255,255,255,0.1)';
+      for(let k=0;k<l.len;k++){
+        ctx.beginPath();
+        ctx.ellipse(ox*cell+cell*0.5+k*cell, l.row*ROWH+ROWH*0.4, cell*0.3, 3, 0, 0, Math.PI*2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#92400e';
+    };
+    const lx = ((l.x % COLS) + COLS) % COLS;
+    draw(lx);
+    if(lx + l.len > COLS) draw(lx - COLS);
+  });
+
+  // Cars
+  cars.forEach(r => {
+    const draw = (ox) => {
+      // body
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.roundRect(ox*cell+3, r.row*ROWH+8, r.w*cell-6, ROWH-16, 4);
+      ctx.fill();
+      // roof
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.roundRect(ox*cell+8, r.row*ROWH+4, r.w*cell-16, ROWH*0.45, 3);
+      ctx.fill();
+      // windows
+      ctx.fillStyle = 'rgba(186,230,253,0.7)';
+      ctx.beginPath();
+      ctx.roundRect(ox*cell+10, r.row*ROWH+6, r.w*cell-20, ROWH*0.38, 2);
+      ctx.fill();
+    };
+    const rx = ((r.x % COLS) + COLS) % COLS;
+    draw(rx);
+    if(rx + r.w > COLS) draw(rx - COLS);
+  });
+
+  // Frog + collision
+  if(fg.alive){
+    const fr = frog.y, fc = frog.x;
+
+    // River zone — must be on a log
+    if(fr >= 2 && fr <= 4){
+      let onAny = false;
+      logs.forEach(l => {
+        if(l.row === fr){
+          const lx = ((l.x % COLS) + COLS) % COLS;
+          for(let i = 0; i < l.len; i++) if((lx+i)%COLS === fc) onAny = true;
+        }
+      });
+      if(!onAny){ fg.lives--; updateFgHud(); resetFrog(); $('fg-msg').textContent = '풍덩! 🌊'; }
+    }
+
+    // Road zone — must not collide with cars
+    if(fr >= 5 && fr <= 7){
+      cars.forEach(r => {
+        if(r.row === fr){
+          const rx = ((r.x % COLS) + COLS) % COLS;
+          for(let i = 0; i < r.w; i++) if((rx+i)%COLS === fc){ fg.lives--; updateFgHud(); resetFrog(); $('fg-msg').textContent = '쾅! 🚗'; }
+        }
+      });
+    }
+
+    // Reached top!
+    if(fr === 0){ fg.score += 10; updateFgHud(); resetFrog(); $('fg-msg').textContent = '건넜다! 🎉 +10점'; }
+
+    if(fg.lives <= 0){ fg.alive = false; $('fg-msg').textContent = '게임 오버 😢 다시 시작을 눌러주세요!'; return; }
+
+    // Draw frog
+    const fx = fc*cell + cell/2;
+    const fy = fr*ROWH + ROWH/2;
+    ctx.font = `${ROWH-4}px serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🐸', fx, fy);
+  }
+
+  window._raf = requestAnimationFrame(fgLoop);
+}
+
+function resetFrog(){ fg.frog = {x:3, y:fg.ROWS-1}; }
+
+// Keyboard support
+document.addEventListener('keydown', e => {
+  const map = {ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0]};
+  if(map[e.key]){ e.preventDefault(); fgMove(...map[e.key]); }
+});
+
+
+/* ═══════════════════════════════════════
+   GAME 2 — STEPPING STONES
+═══════════════════════════════════════ */
+let st = {};
+
+function initStone(){
+  cancelAnimationFrame(window._raf);
+  const c = $('st-canvas');
+  c.width = c.offsetWidth;
+  st = {
+    c, ctx: c.getContext('2d'),
+    CW: c.width, CH: 400,
+    step: 0, lives: 3, totalSteps: 8,
+    stones: [], safeIndex: 0,
+    chosen: null, result: null, waiting: true, done: false
+  };
+  updateStHud();
+  generateStones();
+  $('st-msg').textContent = '안전한 돌을 탭하세요!';
+  renderStone();
+}
+
+function updateStHud(){
+  $('st-step').textContent = st.step;
+  $('st-lives').textContent = st.lives;
+}
+
+function generateStones(){
+  const n = Math.min(2 + Math.floor(st.step / 2), 4);
+  st.safeIndex = Math.floor(Math.random() * n);
+  st.stones = Array.from({length:n}, (_,i) => ({safe: i === st.safeIndex}));
+  st.chosen = null; st.result = null; st.waiting = true;
+}
+
+function renderStone(){
+  const {ctx, CW, CH, stones, step, chosen, result, totalSteps} = st;
+  ctx.clearRect(0, 0, CW, CH);
+
+  // Water background
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(0, 0, CW, CH);
+  // ripples
+  ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+  ctx.lineWidth = 1.5;
+  for(let i = 0; i < 6; i++){
+    const wy = 40 + i * 60;
+    ctx.beginPath();
+    ctx.ellipse(CW*0.3 + i*20, wy, 40+i*8, 6, 0, 0, Math.PI*2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(CW*0.7 - i*15, wy+30, 30+i*6, 5, 0, 0, Math.PI*2);
+    ctx.stroke();
+  }
+
+  // Goal bank (top)
+  ctx.fillStyle = '#4ade80';
+  ctx.fillRect(0, 0, CW, 48);
+  ctx.fillStyle = '#15803d';
+  ctx.font = '14px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('🏁 건너편', CW/2, 24);
+
+  // Start bank (bottom)
+  ctx.fillStyle = '#86efac';
+  ctx.fillRect(0, CH-48, CW, 48);
+  ctx.fillStyle = '#15803d';
+  ctx.font = '14px sans-serif';
+  ctx.fillText('🐸 출발지', CW/2, CH-24);
+
+  // Progress bar
+  const barX = 16, barY = CH/2 + 58, barW = CW-32;
+  ctx.fillStyle = 'rgba(0,0,0,0.15)';
+  ctx.beginPath();
+  ctx.roundRect(barX, barY, barW, 6, 3);
+  ctx.fill();
+  ctx.fillStyle = '#22c55e';
+  ctx.beginPath();
+  ctx.roundRect(barX, barY, barW*(step/totalSteps), 6, 3);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.font = '11px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(`${step}/${totalSteps} 단계`, barX, barY+14);
+
+  // Stones
+  const n = stones.length;
+  const stW = Math.min(68, Math.floor((CW-40)/n - 12));
+  const gap = (CW - n*stW) / (n+1);
+  const stY = CH/2 - stW/2 - 10;
+
+  stones.forEach((s, i) => {
+    const sx = gap + (gap + stW)*i;
+    let color = '#78716c';
+    let border = '#57534e';
+    if(chosen === i){
+      if(result === 'safe'){ color = '#22c55e'; border = '#16a34a'; }
+      else { color = s.safe ? '#22c55e' : '#ef4444'; border = s.safe ? '#16a34a' : '#dc2626'; }
+    }
+
+    // Stone shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.beginPath();
+    ctx.ellipse(sx+stW/2+3, stY+stW*0.75+4, stW*0.45, stW*0.15, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // Stone body
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(sx+stW/2, stY+stW/2, stW/2, stW*0.38, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Stone highlight
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.beginPath();
+    ctx.ellipse(sx+stW*0.38, stY+stW*0.35, stW*0.2, stW*0.11, -0.4, 0, Math.PI*2);
+    ctx.fill();
+
+    // Emoji on chosen stone
+    if(chosen === i){
+      ctx.font = `${stW*0.5}px serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if(result === 'safe') ctx.fillText('🐸', sx+stW/2, stY+stW*0.45);
+      else if(!s.safe) ctx.fillText('💦', sx+stW/2, stY+stW*0.45);
+      else ctx.fillText('✅', sx+stW/2, stY+stW*0.45);
+    }
+
+    // Stone label
+    ctx.fillStyle = '#fff';
+    ctx.font = `bold ${stW*0.22}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(`${i+1}번`, sx+stW/2, stY+stW+8);
+  });
+}
+
+$('st-canvas').addEventListener('click', e => {
+  if(!st.waiting || st.done) return;
+  const r = st.c.getBoundingClientRect();
+  pickStone((e.clientX-r.left)*(st.CW/r.width), (e.clientY-r.top)*(st.CH/r.height));
+});
+$('st-canvas').addEventListener('touchstart', e => {
+  e.preventDefault();
+  if(!st.waiting || st.done) return;
+  const r = st.c.getBoundingClientRect();
+  const t = e.touches[0];
+  pickStone((t.clientX-r.left)*(st.CW/r.width), (t.clientY-r.top)*(st.CH/r.height));
+}, {passive:false});
+
+function pickStone(mx, my){
+  const {stones, CW, CH} = st;
+  const n = stones.length;
+  const stW = Math.min(68, Math.floor((CW-40)/n - 12));
+  const gap = (CW - n*stW) / (n+1);
+  const stY = CH/2 - stW/2 - 10;
+
+  for(let i = 0; i < n; i++){
+    const sx = gap + (gap+stW)*i;
+    if(mx >= sx-6 && mx <= sx+stW+6 && my >= stY-8 && my <= stY+stW+16){
+      st.chosen = i; st.waiting = false;
+      if(stones[i].safe){
+        st.result = 'safe'; st.step++;
+        if(st.step >= st.totalSteps){
+          st.done = true;
+          $('st-msg').textContent = '🏆 완주! 강을 완전히 건넜어요!';
+        } else {
+          $('st-msg').textContent = '잘했어요! ✅ 다음 돌을 고르세요';
+        }
+      } else {
+        st.result = 'fail'; st.lives--;
+        $('st-msg').textContent = st.lives > 0 ? '빠졌다! 💦 다시 도전!' : '게임 오버 😢';
+        if(st.lives <= 0) st.done = true;
+      }
+      updateStHud();
+      renderStone();
+      if(!st.done){
+        setTimeout(() => { generateStones(); renderStone(); $('st-msg').textContent = '안전한 돌을 탭하세요!'; }, 1300);
+      }
+      break;
+    }
+  }
+}
+
+
+/* ═══════════════════════════════════════
+   GAME 3 — RAFT
+═══════════════════════════════════════ */
+let rf = {};
+
+function initRaft(){
+  cancelAnimationFrame(window._raf);
+  const c = $('rf-canvas');
+  c.width = c.offsetWidth;
+  const best = parseInt(localStorage.getItem('rfBest') || '0');
+  rf = {
+    c, ctx: c.getContext('2d'), CW: c.width, CH: 420,
+    raft: {x:0, w:64, y:0},
+    obstacles: [], ticks: 0, lastT: 0,
+    dist: 0, best,
+    alive: true,
+    keys: {L:false, R:false}
+  };
+  rf.raft.x = rf.CW/2 - 32;
+  rf.raft.y = rf.CH - 72;
+  $('rf-best').textContent = best;
+  $('rf-dist').textContent = 0;
+  $('rf-msg').textContent = '좌우 버튼으로 뗏목을 조종하세요!';
+  rfLoop(0);
+}
+
+function rfPress(dir, down){ rf.keys[dir] = down; }
+
+function rfLoop(ts){
+  if(!rf.alive) return;
+  const dt = Math.min((ts - rf.lastT) / 1000, 0.05) || 0.016;
+  rf.lastT = ts;
+  rf.ticks++;
+
+  const {ctx, CW, CH, raft, keys} = rf;
+  const spd = Math.min(2 + rf.dist * 0.008, 7);
+  const playerSpd = 130;
+
+  if(keys.L) raft.x = Math.max(0, raft.x - playerSpd*dt);
+  if(keys.R) raft.x = Math.min(CW - raft.w, raft.x + playerSpd*dt);
+
+  // Spawn obstacles
+  const spawnRate = Math.max(50 - Math.floor(rf.dist/25), 20);
+  if(rf.ticks % spawnRate === 0){
+    const type = Math.random() < 0.55 ? 'rock' : 'log';
+    const w = type==='rock' ? 34+Math.random()*12 : 50+Math.random()*30;
+    rf.obstacles.push({x: Math.random()*(CW-w), y:-40, w, h: type==='rock'?22:18, type});
+  }
+
+  rf.obstacles.forEach(o => o.y += spd * 1.1 + 1);
+  rf.obstacles = rf.obstacles.filter(o => o.y < CH+50);
+  rf.dist = Math.floor(rf.dist + spd * 0.42);
+  $('rf-dist').textContent = rf.dist;
+
+  ctx.clearRect(0, 0, CW, CH);
+
+  // Water
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(0, 0, CW, CH);
+
+  // Animated waves
+  const waveOffset = (rf.ticks * 1.5) % 90;
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.lineWidth = 2;
+  for(let i = -1; i < Math.ceil(CH/90)+1; i++){
+    const wy = waveOffset + i*90;
+    ctx.beginPath();
+    ctx.ellipse(CW*0.25, wy, 55, 8, 0, 0, Math.PI*2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(CW*0.72, wy+45, 45, 7, 0, 0, Math.PI*2);
+    ctx.stroke();
+  }
+
+  // Obstacles
+  rf.obstacles.forEach(o => {
+    if(o.type === 'rock'){
+      ctx.fillStyle = '#64748b';
+      ctx.beginPath();
+      ctx.ellipse(o.x+o.w/2, o.y+o.h/2, o.w/2, o.h/2, 0, 0, Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.2)';
+      ctx.beginPath();
+      ctx.ellipse(o.x+o.w*0.35, o.y+o.h*0.35, o.w*0.2, o.h*0.2, 0, 0, Math.PI*2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#92400e';
+      ctx.beginPath();
+      ctx.roundRect(o.x, o.y, o.w, o.h, 4);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      for(let k=0;k<3;k++){
+        ctx.fillRect(o.x+o.w*0.1+k*(o.w*0.25), o.y+2, o.w*0.06, o.h-4);
+      }
+    }
+
+    // Collision
+    if(raft.x < o.x+o.w-4 && raft.x+raft.w > o.x+4 && raft.y < o.y+o.h-4 && raft.y+28 > o.y+4){
+      rf.alive = false;
+      if(rf.dist > rf.best){
+        rf.best = rf.dist;
+        localStorage.setItem('rfBest', rf.best);
+        $('rf-best').textContent = rf.best;
+      }
+      $('rf-msg').textContent = `충돌! 💥 ${rf.dist}m 이동 | 최고: ${rf.best}m`;
+    }
+  });
+
+  // Raft
+  ctx.fillStyle = '#a16207';
+  ctx.beginPath();
+  ctx.roundRect(raft.x, raft.y, raft.w, 28, 5);
+  ctx.fill();
+  ctx.fillStyle = '#854d0e';
+  for(let i=0;i<4;i++){
+    ctx.fillRect(raft.x+8+i*14, raft.y+2, 3, 24);
+  }
+  ctx.fillStyle = '#a16207';
+  ctx.fillRect(raft.x, raft.y+11, raft.w, 1.5);
+
+  // Rider
+  ctx.font = '22px serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText('🧑', raft.x+raft.w/2, raft.y-1);
+
+  // Distance HUD overlay
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  ctx.roundRect(8, 8, 74, 24, 6);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.font = '12px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`${rf.dist}m`, 16, 20);
+
+  if(rf.alive) window._raf = requestAnimationFrame(rfLoop);
+}
+</script>
+</body>
+</html>
